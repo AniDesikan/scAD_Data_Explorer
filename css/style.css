@@ -162,3 +162,4 @@ button.linkish { background: none; border: none; padding: 0; color: var(--muted)
 
 .lock-btn { padding: 5px 10px; border-radius: 7px; border: 1px solid #6b7280; background: #374151; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .lock-btn:hover { background: #374151; color: #fff; }
+.thr-method { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; margin-right: 6px; padding-right: 10px; border-right: 1px solid var(--line, #e5e7eb); }

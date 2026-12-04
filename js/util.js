@@ -61,7 +61,10 @@ const U = (() => {
     const name = 'pmode-' + Math.random().toString(36).slice(2, 8);
     const radio = (val, label, tip) => h('label', { class: 'thr-radio', title: tip },
       h('input', { type: 'radio', name, value: val, checked: (s.pMode || 'padj') === val, onchange: () => Store.setSetting('pMode', val) }), label);
-    const box = h('div', { class: 'thresholds' }, h('span', { class: 'thr-title' }, 'Significance'),
+    const M = Store.methods();
+    const methodSel = M ? h('label', { class: 'thr-method', title: 'Differential expression method. Every table, plot and pathway result switches to it.' }, 'DE method',
+      select(M.order.map(m => [m, M.labels[m] || m]), M.sets[s.deMethod] ? s.deMethod : M.order[0], v => Store.setSetting('deMethod', v))) : null;
+    const box = h('div', { class: 'thresholds' }, methodSel, h('span', { class: 'thr-title' }, 'Significance'),
       h('span', { class: 'thr-mode' },
         radio('padj', 'Adjusted p (FDR)', 'Benjamini-Hochberg adjusted p-values: corrected for testing thousands of genes/pathways'),
         radio('p', 'Unadjusted p', 'Raw p-values, not corrected for multiple testing. Exploratory: expect many false positives')));

@@ -182,8 +182,24 @@ const Store = (() => {
     location.reload();
   }
 
+  // ---------- DE method (when the site carries results from more than one method, e.g. DESeq2 and limma-voom) ----------
+  const methods = () => (data.methods && data.methods.order && data.methods.order.length > 1 ? data.methods : null);
+  function applyMethod() {
+    const M = data.methods;
+    if (!M || !M.sets) return;
+    let m = settings.deMethod;
+    if (!M.sets[m]) m = M.order[0];
+    const S = M.sets[m];
+    data.deg = S.deg; data.gsea = S.gsea;
+    if (S.bulk) data.bulk = S.bulk; else delete data.bulk;
+    resetCaches();
+  }
+  const methodName = () => { const M = methods(); if (!M) return ''; const m = M.sets[settings.deMethod] ? settings.deMethod : M.order[0]; return M.labels[m] || m; };
+
   function setSetting(k, v) {
-    settings[k] = v; LS.set('hx-settings', settings); resetCaches(); emit('settings');
+    settings[k] = v; LS.set('hx-settings', settings);
+    if (k === 'deMethod') applyMethod();
+    resetCaches(); emit('settings');
   }
 
   // ---------- notes / stars ----------
@@ -219,15 +235,21 @@ const Store = (() => {
     for (const t of Object.values(d.deg)) for (const f of ['lfc', 'p', 'padj']) t[f] = fix(t[f]);
     for (const t of Object.values(d.gsea)) for (const f of ['score', 'nes', 'p', 'padj', 'size']) t[f] = fix(t[f]);
     for (const r of Object.values(d.refs || {})) for (const f of ['lfc', 'p', 'padj', 'dir']) r[f] = fix(r[f]);
-    if (d.bulk) {
-      for (const t of Object.values(d.bulk.deg || {})) for (const f of ['lfc', 'p', 'padj']) t[f] = fix(t[f]);
-      for (const t of Object.values(d.bulk.gsea || {})) for (const f of ['nes', 'p', 'padj', 'size']) t[f] = fix(t[f]);
+    const bulks = [d.bulk];
+    if (d.methods && d.methods.sets) for (const S of Object.values(d.methods.sets)) {
+      for (const t of Object.values(S.deg || {})) for (const f of ['lfc', 'p', 'padj']) t[f] = fix(t[f]);
+      for (const t of Object.values(S.gsea || {})) for (const f of ['score', 'nes', 'p', 'padj', 'size']) t[f] = fix(t[f]);
+      bulks.push(S.bulk);
+    }
+    for (const b of bulks) if (b) {
+      for (const t of Object.values(b.deg || {})) for (const f of ['lfc', 'p', 'padj']) t[f] = fix(t[f]);
+      for (const t of Object.values(b.gsea || {})) for (const f of ['nes', 'p', 'padj', 'size']) t[f] = fix(t[f]);
     }
   }
   function loadBundleObj(obj) {
     if (!obj || obj.format !== 'hx-bundle' || !obj.data) throw new Error('Not an explorer bundle file.');
     const d = Object.assign(empty(), obj.data);
-    fixNums(d); data = d; changed();
+    fixNums(d); data = d; applyMethod(); changed();
   }
   async function exportBundle() {
     const obj = { format: 'hx-bundle', version: 1, exportedAt: new Date().toISOString(), data };
@@ -240,7 +262,7 @@ const Store = (() => {
   function loadDemo() { data = Demo.make(); changed(); }
 
   async function init() {
-    try { const saved = await IDB.get('data'); if (saved && saved.version === 1) data = Object.assign(empty(), saved); }
+    try { const saved = await IDB.get('data'); if (saved && saved.version === 1) { data = Object.assign(empty(), saved); applyMethod(); } }
     catch (e) { console.warn('Could not read saved data', e); }
     // When hosted on a web server, a bundle placed at data/bundle.json(.gz) is loaded automatically.
     if (location.protocol.startsWith('http')) {
@@ -274,7 +296,7 @@ const Store = (() => {
     get settings() { return settings; }, get notes() { return notes; },
     d: () => data, on, emit, key, init, hasData, degTable, gseaTables, collections, cmpLabel, rowMap, lookup,
     degQ, qName, usingP, isSig, degCounts, sigGenes, pathQ, pathSig, refSig, index,
-    addTables, removeTable, addRef, removeRef, renameCelltype, renameComparison, move, setCompLabel, setTitle, clearAll, lock, isEncryptedSite: () => encryptedSite, setSetting,
+    addTables, removeTable, addRef, removeRef, renameCelltype, renameComparison, move, setCompLabel, setTitle, clearAll, lock, methods, methodName, isEncryptedSite: () => encryptedSite, setSetting,
     getNote, isStarred, toggleStar, setStar, setNoteText, starred, saveNotes,
     uiGet, uiSave, exportBundle, importBundleFile, loadDemo,
   };
