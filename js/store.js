@@ -28,10 +28,12 @@ const Store = (() => {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
   };
-  const DEFAULTS = { pMode: 'padj', degPadj: 0.05, degLfc: 1, gseaPadj: 0.05, refPadj: 0.05, autoAnnot: false, prettyNames: true };
+  const DEFAULTS = { pMode: 'padj', degPadj: 0.05, degLfc: 1, gseaPadj: 0.05, deMethod: 'limma', refPadj: 0.05, autoAnnot: false, prettyNames: true };
   const settings = Object.assign({}, DEFAULTS, LS.get('hx-settings') || {});
   // v2: default |log2FC| went from 0.25 to 1; move anyone still on the old default (once)
   if ((settings.sv || 1) < 2) { if (settings.degLfc === 0.25) settings.degLfc = 1; settings.sv = 2; }
+  // v3: default DE method is limma-voom; anyone left on DESeq2 from before is moved to it (once)
+  if (settings.sv < 3) { settings.deMethod = 'limma'; settings.sv = 3; }
   const notes = Object.assign({ items: {}, hypotheses: [] }, LS.get('hx-notes') || {});
   const ui = LS.get('hx-ui') || {};
   const listeners = {};
@@ -183,12 +185,17 @@ const Store = (() => {
   }
 
   // ---------- DE method (when the site carries results from more than one method, e.g. DESeq2 and limma-voom) ----------
-  const methods = () => (data.methods && data.methods.order && data.methods.order.length > 1 ? data.methods : null);
+  const methods = () => {
+    const M = data.methods;
+    if (!M || !M.order || M.order.length < 2) return null;
+    const order = M.order.includes(DEFAULTS.deMethod) ? [DEFAULTS.deMethod, ...M.order.filter(m => m !== DEFAULTS.deMethod)] : M.order;
+    return Object.assign({}, M, { order });
+  };
   function applyMethod() {
     const M = data.methods;
     if (!M || !M.sets) return;
     let m = settings.deMethod;
-    if (!M.sets[m]) m = M.order[0];
+    if (!M.sets[m]) m = M.sets[DEFAULTS.deMethod] ? DEFAULTS.deMethod : M.order[0];
     const S = M.sets[m];
     data.deg = S.deg; data.gsea = S.gsea;
     if (S.bulk) data.bulk = S.bulk; else delete data.bulk;
